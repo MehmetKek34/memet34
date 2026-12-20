@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Elif'e ❤️</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #141b33;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+
+  #msg {
+    position: fixed; left: 50%; top: 40%;
+    transform: translate(-50%, -50%) scale(.92);
+    width: min(86vw, 540px);
+    text-align: center; pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s ease, transform 1s ease;
+  }
+  #msg.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #msg .card {
+    background: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .28);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border-radius: 26px;
+    padding: 28px 22px;
+  }
+  #msg p {
+    margin: 0;
+    font-family: 'Dancing Script', cursive;
+    font-weight: 700;
+    font-size: clamp(32px, 8.5vw, 56px);
+    color: #fff; line-height: 1.25;
+    text-shadow: 0 0 18px rgba(255, 140, 185, .75);
+  }
+
+  #dots { position: fixed; top: 26px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; }
+  #dots span { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.25); transition: background .5s, box-shadow .5s; }
+  #dots span.on { background: #ff8fb5; box-shadow: 0 0 10px #ff8fb5; }
+
+  #sound {
+    position: fixed; top: 14px; right: 14px;
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.3);
+    background: rgba(255,255,255,.12);
+    color: #fff; font-size: 22px; line-height: 1;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="dots"><span></span><span></span><span></span><span></span></div>
+<div id="msg"><div class="card"><p id="msgText"></p></div></div>
+<button id="sound" aria-label="Müziği aç/kapat">🔔</button>
+
+<script>
+/* ====== MESAJLAR: buradan değiştirebilirsin (4 tane, sonra başa sarar) ====== */
+const MESAJLAR = [
+  "Seni çok seviyorum Elifim ❤️",
+  "Dünyanın en güzel öğretmenine 🍎",
+  "İyi ki varsın, iyi ki benimsin",
+  "Kalbimin her atışı senin için 💓"
+];
+const MESAJ_SURESI = 5000;   // her yazının ekranda kalma süresi (ms)
+
+/* ====== Sahne ====== */
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W, H, dpr, groundY, hillH;
+let flakes = [], stars = [], flowers = [], hearts = [], bursts = [];
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const FLOWER_COLS = ['#ff8fb5', '#ff6b8f', '#f7b2d0', '#c9a7ff', '#ffb3a7', '#ff4f7b'];
+
+function groundAt(x) { const t = x / W; return groundY - 2 * t * (1 - t) * hillH; }
+
+function makeFlower(x, grown, snowy) {
+  return {
+    x, y: groundAt(x) + rand(6, H - groundAt(x) - 20),
+    h: rand(38, 70), sz: rand(7, 11),
+    col: FLOWER_COLS[Math.floor(Math.random() * FLOWER_COLS.length)],
+    type: Math.random() < .5 ? 0 : 1,
+    ph: Math.random() * 6.28, side: Math.random() < .5 ? -1 : 1,
+    g: grown ? 1 : 0, snow: snowy, initial: grown
+  };
+}
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  groundY = H * 0.86; hillH = H * 0.06;
+  const n = Math.min(200, Math.round(W * H / 8000));
+  flakes = Array.from({ length: n }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    r: rand(.7, 2.6), s: rand(14, 40), d: Math.random() * 6.28
+  }));
+  stars = Array.from({ length: Math.round(W * H / 14000) }, () => ({
+    x: Math.random() * W, y: Math.random() * H * .6, r: rand(.4, 1.3), p: Math.random() * 6.28
+  }));
+  flowers = [];
+  const count = Math.max(6, Math.round(W / 60));
+  for (let i = 0; i < count; i++) flowers.push(makeFlower(rand(10, W - 10), true, Math.random() < .6));
+}
+addEventListener('resize', resize);
+resize();
+
+/* ====== Çizimler ====== */
+function heartPath(cx, cy, s) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + s * .9);
+  ctx.bezierCurveTo(cx - s * 1.6, cy - s * .2, cx - s * .6, cy - s * 1.3, cx, cy - s * .4);
+  ctx.bezierCurveTo(cx + s * .6, cy - s * 1.3, cx + s * 1.6, cy - s * .2, cx, cy + s * .9);
+  ctx.closePath();
+}
+
+function drawHeart(h) {
+  ctx.save();
+  ctx.translate(h.x, h.y); ctx.rotate(Math.sin(h.ph) * .15);
+  const gr = ctx.createLinearGradient(0, -h.s, 0, h.s);
+  gr.addColorStop(0, '#ffb3cf'); gr.addColorStop(1, '#ec4a80');
+  ctx.shadowColor = 'rgba(255,120,170,.85)'; ctx.shadowBlur = 22;
+  ctx.fillStyle = gr; heartPath(0, 0, h.s); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,.45)';
+  ctx.beginPath(); ctx.ellipse(-h.s * .55, -h.s * .45, h.s * .22, h.s * .13, -.6, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawFlower(f, t) {
+  if (f.g <= 0) return;
+  const g = f.g, sway = Math.sin(t * .0012 + f.ph) * 3 * g;
+  const top = f.y - f.h * g, hx = f.x + sway;
+  ctx.strokeStyle = '#4f8a3a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(f.x, f.y);
+  ctx.quadraticCurveTo(f.x + sway * .3, f.y - f.h * g * .5, hx, top); ctx.stroke();
+  if (g > .4) {
+    ctx.fillStyle = '#5c9a44';
+    ctx.beginPath(); ctx.ellipse(f.x + 7 * f.side, f.y - f.h * g * .35, 8, 3.2, f.side * .6, 0, 7); ctx.fill();
+  }
+  const s = Math.max(0, (g - .45) / .55) * f.sz;
+  if (s <= 0) return;
+  ctx.fillStyle = f.col;
+  if (f.type === 0) {
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * 6.283 + f.ph;
+      ctx.beginPath(); ctx.ellipse(hx + Math.cos(a) * s * .9, top + Math.sin(a) * s * .9, s * .75, s * .42, a, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#ffd36e'; ctx.beginPath(); ctx.arc(hx, top, s * .5, 0, 7); ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(hx - s, top - s * .2);
+    ctx.quadraticCurveTo(hx - s, top + s * 1.1, hx, top + s * 1.1);
+    ctx.quadraticCurveTo(hx + s, top + s * 1.1, hx + s, top - s * .2);
+    ctx.lineTo(hx + s * .5, top + s * .25); ctx.lineTo(hx, top - s * .55); ctx.lineTo(hx - s * .5, top + s * .25);
+    ctx.closePath(); ctx.fill();
+  }
+  if (f.snow) {
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.beginPath(); ctx.ellipse(hx, top - s * .6, s * .7, s * .24, 0, 0, 7); ctx.fill();
+  }
+}
+
+function drawScene(t) {
+  ctx.fillStyle = '#141b33'; ctx.fillRect(0, 0, W, H);
+  // yıldızlar
+  stars.forEach(s => {
+    ctx.fillStyle = `rgba(255,255,255,${.35 + .35 * Math.sin(t * .002 + s.p)})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+  });
+  // ay
+  const mx = W * .16, my = H * .13, mr = Math.min(W, H) * .055;
+  ctx.fillStyle = 'rgba(255,245,220,.12)'; ctx.beginPath(); ctx.arc(mx, my, mr * 1.9, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff5dc'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
+  // arka tepe
+  ctx.fillStyle = '#c9d6ec';
+  ctx.beginPath(); ctx.moveTo(0, groundY - hillH * .4);
+  ctx.quadraticCurveTo(W * .7, groundY - hillH * 2.6, W, groundY - hillH * .8);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  // ön zemin
+  ctx.fillStyle = '#eef3fb';
+  ctx.beginPath(); ctx.moveTo(0, groundY);
+  ctx.quadraticCurveTo(W / 2, groundY - hillH * 2, W, groundY);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  // çiçekler
+  flowers.slice().sort((a, b) => a.y - b.y).forEach(f => drawFlower(f, t));
+}
+
+/* ====== Kalpler & etkileşim ====== */
+let nextSpawn = 0;
+function spawnHeart(t) {
+  const s = Math.max(17, Math.min(26, W / 22));
+  hearts.push({ x: rand(s * 2, W - s * 2), y: -s * 2, s, vy: rand(26, 40), ph: Math.random() * 6.28, sw: rand(.4, .8), bx: 0 });
+  hearts[hearts.length - 1].bx = hearts[hearts.length - 1].x;
+  nextSpawn = t + rand(1800, 3000);
+}
+
+function burst(x, y) {
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * 6.28, v = rand(40, 160);
+    bursts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 1, heart: i % 3 === 0, s: rand(3, 6) });
+  }
+}
+
+let count = 0, queue = [], busy = false;
+const msgEl = document.getElementById('msg'), msgText = document.getElementById('msgText');
+const dots = document.querySelectorAll('#dots span');
+
+function setDots(n) { dots.forEach((d, i) => d.classList.toggle('on', i < n)); }
+
+function showNext() {
+  if (!queue.length) { busy = false; return; }
+  busy = true;
+  const { text, n } = queue.shift();
+  msgText.textContent = text;
+  setDots(n);
+  msgEl.classList.add('show');
+  setTimeout(() => {
+    msgEl.classList.remove('show');
+    setTimeout(showNext, 1100);
+  }, MESAJ_SURESI);
+}
+
+function catchHeart(h) {
+  hearts.splice(hearts.indexOf(h), 1);
+  burst(h.x, h.y);
+  // yere yeni çiçek
+  if (flowers.length > 45) { const i = flowers.findIndex(f => !f.initial); if (i >= 0) flowers.splice(i, 1); }
+  flowers.push(makeFlower(rand(15, W - 15), false, false));
+  const idx = count % MESAJLAR.length;
+  count++;
+  queue.push({ text: MESAJLAR[idx], n: idx + 1 });
+  if (!busy) showNext();
+}
+
+cv.addEventListener('pointerdown', e => {
+  startAudio();
+  const x = e.clientX, y = e.clientY;
+  let best = null, bd = 1e9;
+  hearts.forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d < h.s * 2 && d < bd) { bd = d; best = h; } });
+  if (best) catchHeart(best);
+});
+
+/* ====== Döngü ====== */
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  drawScene(t);
+  // kar
+  ctx.fillStyle = '#fff';
+  flakes.forEach(p => {
+    p.y += p.s * dt; p.x += Math.sin(t * .0008 + p.d) * 12 * dt;
+    if (p.y > H + 3) { p.y = -3; p.x = Math.random() * W; }
+    ctx.globalAlpha = .55 + p.r / 6;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  // kalpler
+  if (t > nextSpawn && hearts.length < 5) spawnHeart(t);
+  hearts.forEach(h => {
+    h.y += h.vy * dt; h.ph += h.sw * dt * 2;
+    h.x = h.bx + Math.sin(h.ph) * 18;
+    drawHeart(h);
+  });
+  hearts = hearts.filter(h => h.y < groundY + 10);
+  // patlama parçacıkları
+  bursts.forEach(b => {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 120 * dt; b.life -= dt * 1.1;
+    ctx.globalAlpha = Math.max(0, b.life);
+    ctx.fillStyle = b.heart ? '#ff8fb5' : '#fff3c4';
+    if (b.heart) { heartPath(b.x, b.y, b.s); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(b.x, b.y, b.s * .5, 0, 7); ctx.fill(); }
+  });
+  ctx.globalAlpha = 1;
+  bursts = bursts.filter(b => b.life > 0);
+  // çiçek büyümesi
+  flowers.forEach(f => { if (f.g < 1) f.g = Math.min(1, f.g + dt / 1.6); });
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ====== Müzik: Jingle Bells (çan sesiyle) ====== */
+let actx = null, master = null, muted = false, nextT = 0, idx = 0, nextBeat = 0, noiseBuf = null;
+const BEAT = 0.3;
+const F = { C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, C6: 1046.5 };
+const A = [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+           ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5]];
+const SONG = [...A, ['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2],
+              ...A, ['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]];
+
+function bell(freq, t, dur, vol) {
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + .01);
+  g.gain.exponentialRampToValueAtTime(.0008, t + Math.max(.7, dur * 1.5));
+  g.connect(master);
+  [[1, 1], [2, .3], [3.01, .1], [4.2, .05]].forEach(([m, a]) => {
+    const o = actx.createOscillator(), og = actx.createGain();
+    o.type = 'sine'; o.frequency.value = freq * m; og.gain.value = a;
+    o.connect(og); og.connect(g);
+    o.start(t); o.stop(t + Math.max(.7, dur * 1.5) + .1);
+  });
+}
+
+function sleigh(t) {
+  const src = actx.createBufferSource(); src.buffer = noiseBuf;
+  const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
+  const g = actx.createGain();
+  g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
+  src.connect(hp); hp.connect(g); g.connect(master);
+  src.start(t); src.stop(t + .15);
+}
+
+function scheduler() {
+  if (!actx) return;
+  while (nextT < actx.currentTime + .6) {
+    const [n, d] = SONG[idx];
+    bell(F[n], nextT, d * BEAT, .16);
+    nextT += d * BEAT;
+    idx++;
+    if (idx >= SONG.length) { idx = 0; nextT += BEAT * 4; }
+  }
+  while (nextBeat < actx.currentTime + .6) { sleigh(nextBeat); nextBeat += BEAT; }
+  setTimeout(scheduler, 120);
+}
+
+function startAudio() {
+  if (actx || muted) { if (actx && actx.state === 'suspended' && !muted) actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  actx = new AC();
+  master = actx.createGain(); master.gain.value = .5; master.connect(actx.destination);
+  noiseBuf = actx.createBuffer(1, actx.sampleRate * .2, actx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  nextT = nextBeat = actx.currentTime + .15;
+  scheduler();
+}
+
+const soundBtn = document.getElementById('sound');
+soundBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  if (!actx) { muted = false; startAudio(); soundBtn.textContent = '🔔'; return; }
+  muted = !muted;
+  master.gain.setTargetAtTime(muted ? 0 : .5, actx.currentTime, .1);
+  soundBtn.textContent = muted ? '🔕' : '🔔';
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!actx) return;
+  if (document.hidden) actx.suspend(); else if (!muted) actx.resume();
+});
+</script>
+</body>
+</html>
